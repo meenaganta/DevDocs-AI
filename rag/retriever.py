@@ -1,8 +1,10 @@
-RELEVANCE_THRESHOLD = 0.45
+RELEVANCE_DISTANCE_GAP = 0.30
 
-NORMAL_SEARCH_K = 8
+NORMAL_SEARCH_K = 24
 COMPARISON_SEARCH_K = 24
+
 MAX_CHUNKS_PER_DOCUMENT = 4
+MAX_NORMAL_CHUNKS_PER_DOCUMENT = 12
 
 
 COMPARISON_KEYWORDS = [
@@ -47,50 +49,49 @@ def retrieve_documents(retriever, question):
         )
 
     vector_store = retriever.vectorstore
-    print("\n--- CHROMADB DEBUG ---")
 
-    print(
-        "Collection metadata:",
-        vector_store._collection.metadata
+    comparison_question = is_comparison_question(
+        question
     )
-
-    results = vector_store.similarity_search_with_score(
-        question,
-        k=24
-)
-
-    for index, (document, distance) in enumerate(results, 1):
-        print(f"\nResult {index}")
-        print(f"Distance: {distance}")
-        print(f"Source: {document.metadata.get('source')}")
-        print(f"Page: {document.metadata.get('page')}")
-        print(f"Content: {document.page_content[:300]}")
-
-    print("--- END CHROMADB DEBUG ---\n")
-
-    is_comparison = is_comparison_question(question)
 
     search_k = (
         COMPARISON_SEARCH_K
-        if is_comparison
+        if comparison_question
         else NORMAL_SEARCH_K
     )
 
     results = (
-        vector_store.similarity_search_with_relevance_scores(
+        vector_store.similarity_search_with_score(
             question,
             k=search_k
         )
     )
 
-    print("\n========== RETRIEVAL DEBUG ==========")
-    print(f"Question: {question}")
-    print(f"Comparison question: {is_comparison}")
-    print(f"Search results: {len(results)}")
+    if not results:
+        return []
+
+    best_distance = min(
+        distance
+        for _, distance in results
+    )
+
+    maximum_distance = (
+        best_distance + RELEVANCE_DISTANCE_GAP
+    )
 
     source_documents = {}
 
-    for index, (document, score) in enumerate(results, 1):
+    print("\n========== RETRIEVAL DEBUG ==========")
+    print(f"Question: {question}")
+    print(f"Comparison question: {comparison_question}")
+    print(f"Search results: {len(results)}")
+    print(f"Best L2 distance: {best_distance:.4f}")
+    print(f"Maximum accepted distance: {maximum_distance:.4f}")
+
+    for index, (document, distance) in enumerate(
+        results,
+        1
+    ):
 
         source = document.metadata.get(
             "source",
@@ -102,42 +103,37 @@ def retrieve_documents(retriever, question):
             "Unknown"
         )
 
-        print(f"\nResult {index}")
-        print(f"Relevance score: {score:.4f}")
-        print(f"Source: {source}")
-        print(f"Page: {page}")
-        print(f"Content: {document.page_content[:500]}")
+        print(
+            f"\nResult {index} | "
+            f"Distance: {distance:.4f} | "
+            f"Page: {page}"
+        )
 
-        if score < RELEVANCE_THRESHOLD:
-            print("Status: REJECTED - Below threshold")
+        if distance > maximum_distance:
+            print("Status: REJECTED - Distance too high")
             continue
 
-        if is_comparison:
+        source_documents.setdefault(
+            source,
+            []
+        )
 
-            source_documents.setdefault(
-                source,
-                []
-            )
+        max_chunks = (
+            MAX_CHUNKS_PER_DOCUMENT
+            if comparison_question
+            else MAX_NORMAL_CHUNKS_PER_DOCUMENT
+        )
 
-            if (
-                len(source_documents[source])
-                < MAX_CHUNKS_PER_DOCUMENT
-            ):
-                source_documents[source].append(
-                    document
-                )
+        if len(source_documents[source]) >= max_chunks:
+            print("Status: REJECTED - Document chunk limit")
+            continue
 
-        else:
-            source_documents.setdefault(
-                source,
-                []
-            )
-
-            source_documents[source].append(
-                document
-            )
+        source_documents[source].append(
+            document
+        )
 
         print("Status: ACCEPTED")
+        print(f"Content: {document.page_content[:300]}")
 
     retrieved_documents = [
         document
@@ -146,9 +142,11 @@ def retrieve_documents(retriever, question):
     ]
 
     print("\n---------- SUMMARY ----------")
-    print(f"Threshold: {RELEVANCE_THRESHOLD}")
     print(f"Retrieved chunks: {len(retrieved_documents)}")
-    print(f"Rejected chunks: {len(results) - len(retrieved_documents)}")
+    print(
+        f"Rejected chunks: "
+        f"{len(results) - len(retrieved_documents)}"
+    )
     print("====================================\n")
 
     return retrieved_documents

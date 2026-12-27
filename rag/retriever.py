@@ -47,6 +47,26 @@ def retrieve_documents(retriever, question):
         )
 
     vector_store = retriever.vectorstore
+    print("\n--- CHROMADB DEBUG ---")
+
+    print(
+        "Collection metadata:",
+        vector_store._collection.metadata
+    )
+
+    results = vector_store.similarity_search_with_score(
+        question,
+        k=NORMAL_SEARCH_K
+    )
+
+    for index, (document, distance) in enumerate(results, 1):
+        print(f"\nResult {index}")
+        print(f"Distance: {distance}")
+        print(f"Source: {document.metadata.get('source')}")
+        print(f"Page: {document.metadata.get('page')}")
+        print(f"Content: {document.page_content[:300]}")
+
+    print("--- END CHROMADB DEBUG ---\n")
 
     is_comparison = is_comparison_question(question)
 

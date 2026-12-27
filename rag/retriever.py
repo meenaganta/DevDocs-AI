@@ -48,26 +48,51 @@ def retrieve_documents(retriever, question):
 
     vector_store = retriever.vectorstore
 
-    if is_comparison_question(question):
+    is_comparison = is_comparison_question(question)
 
-        results = (
-            vector_store.similarity_search_with_relevance_scores(
-                question,
-                k=COMPARISON_SEARCH_K
-            )
+    search_k = (
+        COMPARISON_SEARCH_K
+        if is_comparison
+        else NORMAL_SEARCH_K
+    )
+
+    results = (
+        vector_store.similarity_search_with_relevance_scores(
+            question,
+            k=search_k
+        )
+    )
+
+    print("\n========== RETRIEVAL DEBUG ==========")
+    print(f"Question: {question}")
+    print(f"Comparison question: {is_comparison}")
+    print(f"Search results: {len(results)}")
+
+    source_documents = {}
+
+    for index, (document, score) in enumerate(results, 1):
+
+        source = document.metadata.get(
+            "source",
+            "Unknown"
         )
 
-        source_documents = {}
+        page = document.metadata.get(
+            "page",
+            "Unknown"
+        )
 
-        for document, score in results:
+        print(f"\nResult {index}")
+        print(f"Relevance score: {score:.4f}")
+        print(f"Source: {source}")
+        print(f"Page: {page}")
+        print(f"Content: {document.page_content[:500]}")
 
-            if score < RELEVANCE_THRESHOLD:
-                continue
+        if score < RELEVANCE_THRESHOLD:
+            print("Status: REJECTED - Below threshold")
+            continue
 
-            source = document.metadata.get(
-                "source",
-                "Unknown"
-            )
+        if is_comparison:
 
             source_documents.setdefault(
                 source,
@@ -82,21 +107,28 @@ def retrieve_documents(retriever, question):
                     document
                 )
 
-        return [
-            document
-            for documents in source_documents.values()
-            for document in documents
-        ]
+        else:
+            source_documents.setdefault(
+                source,
+                []
+            )
 
-    results = (
-        vector_store.similarity_search_with_relevance_scores(
-            question,
-            k=NORMAL_SEARCH_K
-        )
-    )
+            source_documents[source].append(
+                document
+            )
 
-    return [
+        print("Status: ACCEPTED")
+
+    retrieved_documents = [
         document
-        for document, score in results
-        if score >= RELEVANCE_THRESHOLD
+        for documents in source_documents.values()
+        for document in documents
     ]
+
+    print("\n---------- SUMMARY ----------")
+    print(f"Threshold: {RELEVANCE_THRESHOLD}")
+    print(f"Retrieved chunks: {len(retrieved_documents)}")
+    print(f"Rejected chunks: {len(results) - len(retrieved_documents)}")
+    print("====================================\n")
+
+    return retrieved_documents

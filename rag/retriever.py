@@ -56,8 +56,8 @@ def retrieve_documents(retriever, question):
 
     results = vector_store.similarity_search_with_score(
         question,
-        k=NORMAL_SEARCH_K
-    )
+        k=24
+)
 
     for index, (document, distance) in enumerate(results, 1):
         print(f"\nResult {index}")

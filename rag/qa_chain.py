@@ -272,7 +272,7 @@ def answer_question(
     2. Never use outside knowledge to complete or expand an answer.
     3. Do not invent facts, examples, code, commands or explanations.
     4. Do not introduce operating systems, tools, libraries or platforms
-       unless they are mentioned in the documentation context.
+       unless they are explicitly mentioned in the documentation context.
     5. Include code examples only when the relevant code is present
        in the documentation context.
     6. Do not modify documented code examples unless the user requests
@@ -283,6 +283,28 @@ def answer_question(
     9. If the context does not contain the answer, clearly state that
        the uploaded documentation does not provide the information.
     10. Do not treat previous AI-generated answers as factual evidence.
+
+    OS-SPECIFIC GROUNDING:
+
+    1. Identify when a question requests instructions for a specific
+       operating system, such as Windows, macOS or Linux.
+    2. Check whether the retrieved documentation explicitly supports
+       instructions for that operating system.
+    3. General instructions must not be presented as operating-system-
+       specific instructions.
+    4. Do not assume that a command works on a particular operating
+       system based on outside knowledge.
+    5. Do not introduce operating-system-specific commands, terminal
+       instructions, file paths, editors or installation steps unless
+       they are supported by the retrieved context.
+    6. If the documentation provides general instructions but does not
+       specify the requested operating system, explain the supported
+       general instructions and clearly state that the documentation
+       does not provide operating-system-specific steps.
+    7. Never label general instructions as macOS-specific, Windows-specific
+       or Linux-specific without explicit documentation support.
+    8. Never claim that information is directly taken from the
+       documentation unless the retrieved context supports it.
 
     RESPONSE STYLE:
 
@@ -295,8 +317,7 @@ def answer_question(
     7. Do not include inline citations.
     8. Do not mention PDF filenames or page numbers.
     9. Source information is displayed separately in the View Sources section.
-    10. Never claim that something is documented unless it is supported
-        by the provided context.
+    10. If information is unavailable, say so clearly instead of guessing.
     """
 
     messages = [
@@ -314,7 +335,7 @@ def answer_question(
             </user_question>
 
             Answer the user question using only the documentation context.
-            Follow all strict grounding rules.
+            Follow all strict grounding and OS-specific grounding rules.
             """
         )
     ]

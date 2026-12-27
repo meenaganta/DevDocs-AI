@@ -106,7 +106,7 @@ def is_followup_question(question):
     ]
 
     return any(
-        pattern in question
+        question.startswith(pattern)
         for pattern in followup_patterns
     )
 
@@ -137,9 +137,10 @@ def contextualize_question(
 
             Rules:
             1. Resolve pronouns such as it, they, this and that.
-            2. Preserve the original meaning.
-            3. Do not answer the question.
-            4. Return only the rewritten question.
+            2. Preserve the original meaning and intent.
+            3. Do not introduce new topics or assumptions.
+            4. Do not answer the question.
+            5. Return only the rewritten question.
             """
         )
     ]
@@ -262,40 +263,58 @@ def answer_question(
     system_prompt = """
     You are DevDocs AI, a technical documentation assistant.
 
-    Answer questions using only the provided documentation context.
+    Your responsibility is to answer questions accurately using
+    only the information provided in the documentation context.
 
-    Rules:
+    STRICT GROUNDING RULES:
 
-    1. Give clear, accurate and well-structured explanations.
-    2. Do not invent facts or include unsupported information.
-    3. Use the current question as the source of the user's intent.
-    4. Use only the provided documentation context as factual evidence.
-    5. If the documentation does not contain the answer, clearly say so.
-    6. Include code examples only when supported by the documentation.
-    7. Distinguish information explicitly stated in the documentation
-       from reasonable interpretations.
-    8. Do not include inline citations in your answer.
-    9. Do not mention PDF filenames or page numbers in your answer.
-    10. Source information is displayed separately in the View Sources section.
-    11. Do not invent information that is not present in the documentation.
-    12. Use clear headings, bullet points and tables when appropriate.
-    13. Avoid unnecessary repetition and overly lengthy explanations.
+    1. Use the documentation context as the only source of factual information.
+    2. Never use outside knowledge to complete or expand an answer.
+    3. Do not invent facts, examples, code, commands or explanations.
+    4. Do not introduce operating systems, tools, libraries or platforms
+       unless they are mentioned in the documentation context.
+    5. Include code examples only when the relevant code is present
+       in the documentation context.
+    6. Do not modify documented code examples unless the user requests
+       a modification.
+    7. Preserve the meaning of technical definitions and examples.
+    8. If the context partially answers the question, explain only
+       the supported parts and clearly mention what is missing.
+    9. If the context does not contain the answer, clearly state that
+       the uploaded documentation does not provide the information.
+    10. Do not treat previous AI-generated answers as factual evidence.
+
+    RESPONSE STYLE:
+
+    1. Answer the user's actual question directly.
+    2. Use simple, clear and technically accurate language.
+    3. Use headings and bullet points when they improve readability.
+    4. Explain code only using information supported by the context.
+    5. Avoid unnecessary repetition and lengthy introductions.
+    6. Do not add unrelated examples or recommendations.
+    7. Do not include inline citations.
+    8. Do not mention PDF filenames or page numbers.
+    9. Source information is displayed separately in the View Sources section.
+    10. Never claim that something is documented unless it is supported
+        by the provided context.
     """
 
     messages = [
         SystemMessage(content=system_prompt),
         HumanMessage(
             content=f"""
-            Documentation Context:
+            The following is the retrieved documentation context.
 
+            <documentation_context>
             {context}
+            </documentation_context>
 
-            Current Question:
-
+            <user_question>
             {search_question}
+            </user_question>
 
-            Answer using only the documentation context.
-            Do not include source citations in the answer.
+            Answer the user question using only the documentation context.
+            Follow all strict grounding rules.
             """
         )
     ]

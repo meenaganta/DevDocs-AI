@@ -1,11 +1,10 @@
-RELEVANCE_DISTANCE_GAP = 0.30
+MAX_L2_DISTANCE = 1.30
 
 NORMAL_SEARCH_K = 24
 COMPARISON_SEARCH_K = 24
 
 MAX_CHUNKS_PER_DOCUMENT = 4
 MAX_NORMAL_CHUNKS_PER_DOCUMENT = 12
-
 
 COMPARISON_KEYWORDS = [
     "difference between",
@@ -75,9 +74,7 @@ def retrieve_documents(retriever, question):
         for _, distance in results
     )
 
-    maximum_distance = (
-        best_distance + RELEVANCE_DISTANCE_GAP
-    )
+    maximum_distance = MAX_L2_DISTANCE
 
     source_documents = {}
 

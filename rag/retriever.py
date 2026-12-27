@@ -130,7 +130,7 @@ def retrieve_documents(retriever, question):
         )
 
         print("Status: ACCEPTED")
-        print(f"Content: {document.page_content[:300]}")
+        print(f"Content: {document.page_content}")
 
     retrieved_documents = [
         document
